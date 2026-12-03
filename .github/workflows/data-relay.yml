@@ -1,0 +1,48 @@
+name: data-relay
+on: [push]
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: download and extract selectively
+        run: |
+          set -e
+          cd $RUNNER_TEMP
+          echo "zenodo test: $(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://zenodo.org/api/records/12528696)"
+          for i in 1 2 3; do
+            curl -sL --retry 10 --retry-delay 5 --retry-all-errors -C - -o M1.zip "https://zenodo.org/records/12528696/files/ESA-Mission1.zip?download=1" &
+            P1=$!
+            curl -sL --retry 10 --retry-delay 5 --retry-all-errors -C - -o M2.zip "https://zenodo.org/records/12528696/files/ESA-Mission2.zip?download=1" &
+            P2=$!
+            wait $P1 $P2
+            M1SUM=$(md5sum M1.zip | cut -d' ' -f1)
+            M2SUM=$(md5sum M2.zip | cut -d' ' -f1)
+            echo "attempt $i: M1=$M1SUM M2=$M2SUM"
+            [ "$M1SUM" = "80750189d171f5f398fb3d96c49df12b" ] && [ "$M2SUM" = "0b7505b7f0731ca037ee889ca2a520ce" ] && break
+          done
+          [ "$M1SUM" = "80750189d171f5f398fb3d96c49df12b" ] || { echo "M1 checksum FAILED"; exit 1; }
+          [ "$M2SUM" = "0b7505b7f0731ca037ee889ca2a520ce" ] || { echo "M2 checksum FAILED"; exit 1; }
+          mkdir -p out
+          cd out
+          for c in 41 42 43 44 45 46; do unzip -o ../M1.zip "ESA-Mission1/channels/channel_$c.zip" > /dev/null; done
+          for c in 18 19 20 21 22 23 24 25 26 27 28; do unzip -o ../M2.zip "ESA-Mission2/channels/channel_$c.zip" > /dev/null; done
+          unzip -o ../M1.zip "ESA-Mission1/labels.csv" "ESA-Mission1/anomaly_types.csv" "ESA-Mission1/channels.csv" > /dev/null
+          unzip -o ../M2.zip "ESA-Mission2/labels.csv" "ESA-Mission2/anomaly_types.csv" "ESA-Mission2/channels.csv" > /dev/null
+          du -sh ESA-Mission1 ESA-Mission2
+          ls -la ESA-Mission1/channels ESA-Mission2/channels
+          cp -r $RUNNER_TEMP/out/ESA-Mission1 $GITHUB_WORKSPACE/relay-m1
+          cp -r $RUNNER_TEMP/out/ESA-Mission2 $GITHUB_WORKSPACE/relay-m2
+      - name: upload mission1 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: esa-mission1-select
+          path: relay-m1
+          retention-days: 1
+          compression-level: 0
+      - name: upload mission2 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: esa-mission2-select
+          path: relay-m2
+          retention-days: 1
+          compression-level: 0
