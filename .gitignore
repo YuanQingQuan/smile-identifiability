@@ -6,6 +6,10 @@ __pycache__/
 experiments/figs/*
 !experiments/figs/.gitkeep
 
+owr/out/design_rules.json
+owr/out/fig_design_space.png
+owr/out/fig_design_space.pdf
+
 Nevada_USA_L1B/
 Groningen_Netherlands_L1B/
 Tyrol_Austria_L1B/

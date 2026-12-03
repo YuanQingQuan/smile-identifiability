@@ -146,15 +146,28 @@ def fig2_sv2_independence():
     save(fig, 'fig2_sv2_independence')
 
 
+def scene_confound_floors():
+    """Read zero-signal injection floors from committed experiment output."""
+
+    floors = {}
+    for r in read_local('injection_reference_zero_probes.csv'):
+        if r['kind'] == 'amplitude' and float(r['param']) == 0.0 and r['scene'] not in floors:
+            floors[r['scene']] = float(r['probeC_p2p'])
+    return floors
+
+
 def fig3_enmap_closed_loop():
 
     rows = read_csv('enmap_ramp_gain_validation.csv')
     scenes = [r['scene'] for r in rows]
     truth = [float(r['truth_p2p_nm']) for r in rows]
-    est_map = {'Nevada': 21.9, 'Groningen': 3.0, 'Tyrol': 4.5}
-    ratio_map = {'Nevada': '58', 'Groningen': '8.3', 'Tyrol': '12.8'}
-    est = [est_map[r['scene']] for r in rows]
-    inj_floor = {'Nevada': 1.10, 'Groningen': 0.33, 'Tyrol': 7.19}
+    xtrack = {r['scene']: r for r in read_local('xtrack_curves.csv')}
+    est = [float(xtrack[r['scene']]['est_p2p_nm']) for r in rows]
+    ratio_map = {
+        scene: format(float(xtrack[scene]['est_to_ref']), '.2g')
+        for scene in scenes
+    }
+    inj_floor = scene_confound_floors()
     phys = [inj_floor[r['scene']] for r in rows]
     fl = read_local('crlb_scene_floor.csv')
     floor_map = {r['scene']: 0.5 * (float(r['p2p_floor_lo_nm'])
@@ -284,16 +297,22 @@ def fig8_floor_vs_truth_snr():
         floors = k_p2p * info['sigma_crlb_times_snr'] / snrs
         ax.plot(snrs, floors, color=color, lw=2.2, marker=mk, markersize=5,
                 ls=lsty, label=label)
-    ax.axhspan(0.33, 7.19, color='#ffe2c4', lw=0, zorder=0)
+    confound_floors = list(scene_confound_floors().values())
+    floor_lo, floor_hi = min(confound_floors), max(confound_floors)
+    ax.axhspan(floor_lo, floor_hi, color='#ffe2c4', lw=0, zorder=0)
     ax.axhline(0.38, color='#2ca02c', ls='--', lw=2.0,
                label='EnMAP reference $\\approx$0.38 nm')
     ax.axhline(4.25, color='#9467bd', ls=':', lw=2.0,
                label='Hyperion reference up to 4.25 nm')
-    for s0 in (276, 763):
+    metrics = read_local('enmap_scene_metrics.csv')
+    snr_operating = sorted(float(r['snr_cm']) for r in metrics if int(r['rows']) == 1024)
+    for s0 in (snr_operating[0], snr_operating[-1]):
         ax.axvline(s0, color='0.35', ls='-.', lw=1.1, zorder=1)
-    ax.text(460, 0.023, 'measured operating SNR (276--763)', fontsize=7.5,
-            ha='center', color='0.25')
-    ax.text(105, 2.6, 'measured scene-confound floor\n(0.33--7.2 nm)',
+    ax.text(460, 0.023,
+            'measured operating SNR (%.0f--%.0f)' % (snr_operating[0], snr_operating[-1]),
+            fontsize=7.5, ha='center', color='0.25')
+    ax.text(105, 2.6,
+            'measured scene-confound floor\n(%.2g--%.2g nm)' % (floor_lo, floor_hi),
             fontsize=7.5, color='#b35900', va='center')
     ax.set_xscale('log'); ax.set_yscale('log')
     ax.set_xlabel('column-mean SNR (log)')

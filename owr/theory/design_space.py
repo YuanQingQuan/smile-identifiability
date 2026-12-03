@@ -82,7 +82,8 @@ def main():
 
 
     import sys as _sys
-    _sys.path.insert(0, os.path.join(os.path.dirname(OUT), "experiments"))
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    _sys.path.insert(0, os.path.join(repo_root, "experiments"))
     import figstyle
     figstyle.apply()
     from figstyle import (label_panels, C_BLUE, C_VERM, C_GREEN, C_ORANGE,

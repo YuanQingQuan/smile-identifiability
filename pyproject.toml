@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smile-identifiability"
+version = "0.1.0"
+description = "Identifiability analysis for spectral smile in pushbroom imaging spectrometers"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+  { name = "Qingquan Yuan" },
+  { name = "Fuhan Cao" },
+  { name = "Zhenyang Cao" },
+]
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "matplotlib>=3.6",
+  "torch>=2.0",
+  "tifffile>=2023.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7.0"]
+
+[project.urls]
+Repository = "https://github.com/YuanQingQuan/smile-identifiability"
+
+[tool.setuptools.packages.find]
+include = ["pipeline*", "owr*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

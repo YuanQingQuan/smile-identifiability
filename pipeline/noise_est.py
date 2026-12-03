@@ -177,6 +177,35 @@ def snr_col_mad(cm):
     return max(signal, _EPS) / noise
 
 
+def as_bands_rows_cols(cube, axis_order="rows_cols_bands"):
+
+    arr = np.asarray(cube, float)
+    if arr.ndim != 3:
+        raise ValueError(f"cube must be 3-D, got shape {arr.shape}")
+    if axis_order == "bands_rows_cols":
+        return arr
+    if axis_order == "rows_cols_bands":
+        return np.transpose(arr, (2, 0, 1))
+    raise ValueError("axis_order must be 'rows_cols_bands' or 'bands_rows_cols'")
+
+
+def snr_row_averaged_column_mean(cube_rows_cols_bands):
+
+    cube = np.asarray(cube_rows_cols_bands, float)
+    if cube.ndim != 3:
+        raise ValueError("expected [rows,cols,bands]")
+    rows, _cols, bands = cube.shape
+    if rows < 4 or bands < 2:
+        return float("nan")
+    diff = np.diff(cube.astype(np.float64), axis=0)
+    sigma_row = np.array([_mad(diff[:, :, b]) / np.sqrt(2.0) for b in range(bands)])
+    signal = np.nanmedian(cube, axis=(0, 1))
+    sigma_cm = np.maximum(sigma_row / np.sqrt(rows), _MIN_SIGMA)
+    snr = signal / sigma_cm
+    snr = snr[np.isfinite(snr) & (snr > 0)]
+    return float(np.nanmedian(snr)) if snr.size else float("nan")
+
+
 def snr_combined(cm=None, cube=None, k=4, diff_axis=1, use_mask=True):
 
     if cube is not None:

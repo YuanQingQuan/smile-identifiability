@@ -2,7 +2,11 @@
 
 import numpy as np
 import torch
-from atmosphere import VNIR_LINES, build_T_torch
+
+try:
+    from .atmosphere import VNIR_LINES, build_T_torch
+except ImportError:  # legacy script mode: python path points at pipeline/
+    from atmosphere import VNIR_LINES, build_T_torch
 
 
 _O2_IS_ANCHOR = np.array([True, False, True, False, False])
@@ -10,7 +14,10 @@ _O2_IS_ANCHOR = np.array([True, False, True, False, False])
 
 def _interp_matrix(ctrl, grid):
 
-    ctrl = np.asarray(ctrl); P = np.zeros((len(grid), len(ctrl)))
+    ctrl = np.asarray(ctrl, float)
+    if ctrl.ndim != 1 or len(ctrl) < 2 or np.any(np.diff(ctrl) <= 0):
+        raise ValueError("ctrl must be a strictly increasing 1-D grid with at least two points")
+    P = np.zeros((len(grid), len(ctrl)))
     for i, x in enumerate(grid):
         j = np.clip(np.searchsorted(ctrl, x) - 1, 0, len(ctrl) - 2)
         t = (x - ctrl[j]) / (ctrl[j + 1] - ctrl[j])
@@ -23,8 +30,14 @@ class BLSPIC:
                  fine_step=0.5, ctrl_spacing=22.0, device=None):
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.wl = np.asarray(wl, float); self.fwhm = np.asarray(fwhm, float)
+        if self.wl.ndim != 1 or len(self.wl) < 2 or not np.all(np.isfinite(self.wl)):
+            raise ValueError("wl must be a finite 1-D array with at least two bands")
+        if self.fwhm.shape != self.wl.shape or not np.all(np.isfinite(self.fwhm)) or np.any(self.fwhm <= 0):
+            raise ValueError("fwhm must match wl and contain positive finite values")
         self.B = len(self.wl)
         self.good = np.ones(self.B, bool) if good_mask is None else np.asarray(good_mask, bool)
+        if self.good.shape != (self.B,) or not np.any(self.good):
+            raise ValueError("good_mask must match wl and select at least one band")
         self.lines = lines
         lo, hi = self.wl.min() - 40, self.wl.max() + 40
         self.fine = np.arange(lo, hi + 1e-9, fine_step)
@@ -66,6 +79,16 @@ class BLSPIC:
             lam_r_lam=3e-3, lam_r_x=3e-3, lam_d=1e-3, lam_atm=1e-2,
             learn_atm=True, shared_reflectance=False, verbose=False,
             low_rank=2, o2_only_anchor=True):
+
+        colmean = np.asarray(colmean, float)
+        if colmean.ndim != 2 or colmean.shape[1] != self.B:
+            raise ValueError(f"colmean must have shape (n_across_track, {self.B})")
+        if colmean.shape[0] < 3 or not np.isfinite(colmean).any():
+            raise ValueError("colmean must contain at least three across-track rows and some finite values")
+        if int(iters) < 1:
+            raise ValueError("iters must be >= 1")
+        if low_rank < 0:
+            raise ValueError("low_rank must be nonnegative")
 
         X = colmean.shape[0]; Nc = len(self.ctrl)
         u = torch.linspace(-1, 1, X, device=self.device).unsqueeze(-1)
