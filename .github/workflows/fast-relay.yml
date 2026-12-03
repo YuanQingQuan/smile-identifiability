@@ -1,0 +1,66 @@
+name: fast-relay
+on: workflow_dispatch
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: parallel-range download and extract
+        run: |
+          set -e
+          mkdir -p dl
+          dlzip() {
+            local url=$1 out=$2 md5want=$3
+            local size=$(curl -sI "$url" | grep -i content-length | tail -1 | tr -d '\r' | awk '{print $2}')
+            echo "$out size=$size"
+            local n=8
+            local chunk=$(( (size + n - 1) / n ))
+            for i in $(seq 0 $((n-1))); do
+              local start=$((i*chunk))
+              local end=$(( (i+1)*chunk - 1 ))
+              if [ $end -ge $size ]; then end=$((size-1)); fi
+              if [ $start -ge $size ]; then break; fi
+              ( for try in 1 2 3; do
+                  curl -sL --fail -r ${start}-${end} -o dl/part_${out}_$i "$url" && break || sleep 2
+                done ) &
+            done
+            wait
+            cat dl/part_${out}_* > dl/$out
+            echo "$md5want  dl/$out" | md5sum -c - || { echo "MD5 FAIL $out"; exit 1; }
+          }
+          dlzip "https://zenodo.org/records/12528696/files/ESA-Mission1.zip" m1.zip 80750189d171f5f398fb3d96c49df12b &
+          dlzip "https://zenodo.org/records/12528696/files/ESA-Mission2.zip" m2.zip 0b7505b7f0731ca037ee889ca2a520ce &
+          wait
+          ls -la dl/m1.zip dl/m2.zip
+          mkdir -p ex1 ex2
+          cd ex1 && unzip -oq ../dl/m1.zip && cd ..
+          cd ex2 && unzip -oq ../dl/m2.zip && cd ..
+          find ex1 -maxdepth 2 | head -20
+          echo "--- structure above ---"
+          # copy selective content
+          mkdir -p relay-m1 relay-m2
+          for ch in 41 42 43 44 45 46; do
+            find ex1 -name "channel_$ch.zip" -exec cp {} relay-m1/ \;
+          done
+          for ch in 18 19 20 21 22 23 24 25 26 27 28; do
+            find ex2 -name "channel_$ch.zip" -exec cp {} relay-m2/ \;
+          done
+          find ex1 -name "labels.csv" -exec cp {} relay-m1/ \;
+          find ex1 -name "anomaly_types.csv" -exec cp {} relay-m1/ \;
+          find ex2 -name "labels.csv" -exec cp {} relay-m2/ \;
+          find ex2 -name "anomaly_types.csv" -exec cp {} relay-m2/ \;
+          ls -la relay-m1 relay-m2
+      - name: upload mission1 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: esa-mission1-select
+          path: relay-m1/
+          retention-days: 1
+          compression-level: 0
+      - name: upload mission2 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: esa-mission2-select
+          path: relay-m2/
+          retention-days: 1
+          compression-level: 0
