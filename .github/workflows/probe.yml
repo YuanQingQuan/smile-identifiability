@@ -1,0 +1,10 @@
+name: probe-speed
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "testing zenodo throughput from github actions"
+          timeout 60 curl -sL -o /tmp/probe.bin -r 0-52428799 "https://zenodo.org/records/12528696/files/ESA-Mission1.zip" && ls -la /tmp/probe.bin || echo "range request failed, trying plain"
+          timeout 60 curl -sL -o /tmp/probe2.bin --max-filesize 20000000 "https://zenodo.org/records/12528696/files/ESA-Mission1.zip" 2>/dev/null; ls -la /tmp/probe2.bin 2>/dev/null
