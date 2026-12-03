@@ -9,17 +9,38 @@ jobs:
           set -e
           cd $RUNNER_TEMP
           echo "zenodo test: $(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://zenodo.org/api/records/12528696)"
-          for i in 1 2 3; do
-            curl -sL --retry 10 --retry-delay 5 --retry-all-errors -C - -o M1.zip "https://zenodo.org/records/12528696/files/ESA-Mission1.zip?download=1" &
-            P1=$!
-            curl -sL --retry 10 --retry-delay 5 --retry-all-errors -C - -o M2.zip "https://zenodo.org/records/12528696/files/ESA-Mission2.zip?download=1" &
-            P2=$!
-            wait $P1 $P2
-            M1SUM=$(md5sum M1.zip | cut -d' ' -f1)
-            M2SUM=$(md5sum M2.zip | cut -d' ' -f1)
-            echo "attempt $i: M1=$M1SUM M2=$M2SUM"
-            [ "$M1SUM" = "80750189d171f5f398fb3d96c49df12b" ] && [ "$M2SUM" = "0b7505b7f0731ca037ee889ca2a520ce" ] && break
-          done
+          dlpar() {
+            local url=$1 out=$2
+            local size=$(curl -sIL "$url" | grep -i content-length | tail -1 | tr -d '\r' | awk '{print $2}')
+            echo "$out size=$size"
+            if [ -z "$size" ]; then
+              curl -sL --retry 10 --retry-delay 5 --retry-all-errors -o "$out" "$url"
+              return
+            fi
+            local n=10
+            local chunk=$(( (size + n - 1) / n ))
+            for i in $(seq 0 $((n-1))); do
+              local start=$((i*chunk))
+              local end=$(( (i+1)*chunk - 1 ))
+              [ $end -ge $size ] && end=$((size-1))
+              [ $start -ge $size ] && break
+              ( for try in 1 2 3 4; do
+                  curl -sL --fail -r ${start}-${end} -o part_${out}_$i "$url" && break || sleep 3
+                done ) &
+            done
+            wait
+            cat part_${out}_* > "$out" 2>/dev/null || true
+            rm -f part_${out}_*
+          }
+          dlpar "https://zenodo.org/records/12528696/files/ESA-Mission1.zip?download=1" M1.zip &
+          P1=$!
+          dlpar "https://zenodo.org/records/12528696/files/ESA-Mission2.zip?download=1" M2.zip &
+          P2=$!
+          wait $P1 $P2
+          ls -la M1.zip M2.zip
+          M1SUM=$(md5sum M1.zip | cut -d' ' -f1)
+          M2SUM=$(md5sum M2.zip | cut -d' ' -f1)
+          echo "M1=$M1SUM M2=$M2SUM"
           [ "$M1SUM" = "80750189d171f5f398fb3d96c49df12b" ] || { echo "M1 checksum FAILED"; exit 1; }
           [ "$M2SUM" = "0b7505b7f0731ca037ee889ca2a520ce" ] || { echo "M2 checksum FAILED"; exit 1; }
           mkdir -p out
