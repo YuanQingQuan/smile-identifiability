@@ -75,11 +75,13 @@ def fig1_crlb_closed_vs_numerical():
     fig, ax = plt.subplots(figsize=(5.3, 3.51))
 
 
-    sensors = [(3.0, 'PRISMA-like', 'C0', 'o', '-'),
-               (6.5, 'EnMAP-like', 'C1', 's', '--'),
-               (10.0, 'Hyperion-like', 'C2', '^', '-.')]
+    # Same sensor geometries as Table 1 / crlb_tables.py:
+    # (FWHM, sampling, label, colour, marker, linestyle)
+    sensors = [(11.0, 9.0, 'PRISMA-like', 'C0', 'o', '-'),
+               (7.8, 6.4, 'EnMAP-like', 'C1', 's', '--'),
+               (10.0, 10.0, 'Hyperion-like', 'C2', '^', '-.')]
     ratios = np.linspace(0.1, 2.4, 48)
-    for fwhm_s, label, color, mk, lsty in sensors:
+    for fwhm_s, sampling, label, color, mk, lsty in sensors:
         sigma_eff = _effective_width_depth(fwhm_s, 0.6, 1.8)[0]
         cf, lo, hi = [], [], []
         for r in ratios:
@@ -98,8 +100,8 @@ def fig1_crlb_closed_vs_numerical():
         ax.plot(ratios, cf, color=color, lw=2.0, marker=mk, ms=4.2,
                 markevery=6, ls=lsty,
                 label=label + ' (closed form = phase average)')
-    for x0, color in [(1.70, 'C1'), (1.80, 'C0'), (2.17, 'C2')]:
-        ax.axvline(x0, color=_tint(color, 0.45), ls=':', lw=1.0)
+        ax.axvline(sampling / sigma_eff, color=_tint(color, 0.45),
+                   ls=':', lw=1.0)
     ax.set_xlabel(r'sampling ratio  $\Delta/\sigma_{\mathrm{eff}}$')
     ax.set_ylabel(r'$\sigma_{\mathrm{CRLB}}\times\mathrm{SNR}$  (nm)')
     ax.set_title('Closed form and phase-averaged numerical Fisher information agree')
@@ -286,14 +288,14 @@ def fig7_terrain_subregions():
 
 def fig8_floor_vs_truth_snr():
 
-    from crlb_theory import numerical_fisher_info
+    from crlb_theory import closed_form_crlb
     fig, ax = plt.subplots(figsize=(5.4, 3.41))
     snrs = np.array([100, 200, 300, 500, 1000, 2000, 5000])
     k_p2p = 3.35
     for fwhm, samp, color, label, mk, lsty in [
             (7.8, 6.4, '#1f77b4', 'EnMAP-like O$_2$-A', 'o', '-'),
             (10.0, 10.0, '#ff7f0e', 'Hyperion-like O$_2$-A', 's', '--')]:
-        info = numerical_fisher_info(fwhm, samp)
+        info = closed_form_crlb(fwhm, samp)
         floors = k_p2p * info['sigma_crlb_times_snr'] / snrs
         ax.plot(snrs, floors, color=color, lw=2.2, marker=mk, markersize=5,
                 ls=lsty, label=label)

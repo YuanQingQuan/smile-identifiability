@@ -130,23 +130,25 @@ def fig_schematic():
 
 
     ax = fig.add_axes([0.615, 0.20, 0.380, 0.70])
-    x = np.linspace(0, 1000, 200)
-    u = (x - 500.0) / 500.0
-    shape = 1.0 - u ** 2 + 0.3 * u ** 4
 
-
-    dl = 0.38 * (shape - 0.3) / 0.7
+    # Use the committed metadata reference curve (EnMAP band 62, 763.7 nm)
+    # instead of a hand-drawn shape, so the plotted range is the quoted p2p.
+    ref_npz = np.load(os.path.join(HERE, 'out', 'xtrack_curves.npz'))
+    ref = np.asarray(ref_npz['Nevada_ref'], float)
+    x = np.arange(len(ref), dtype=float)
+    dl = ref - ref.min()
+    p2p = float(dl.max() - dl.min())
     ax.plot(x, dl, 'r-', lw=2.2)
     ax.axhline(0, color='k', lw=0.5)
-    y0, y1 = dl.min(), dl.max()
-    xb = 500
+    y0, y1 = float(dl.min()), float(dl.max())
+    xb = 500.0
     ax.annotate('', xy=(xb, y0), xytext=(xb, y1),
                 arrowprops=dict(arrowstyle='<->', color='red', lw=1.0))
-    ax.text(xb, y0 - 0.015, 'p2p $\\approx$ 0.38 nm',
+    ax.text(xb, y0 - 0.015, 'p2p $\\approx$ %.2f nm' % p2p,
             color='red', fontsize=8.5, ha='center', va='top')
     ax.legend(fontsize=8.5, loc='upper left',
               labels=['EnMAP O$_2$-A smile (metadata reference)'])
-    ax.set_ylim(-0.055, 0.46)
+    ax.set_ylim(-0.055, y1 * 1.20)
     ax.set_xlabel('cross-track detector pixel $x$')
     ax.set_ylabel(r'$\Delta\lambda$ (nm)')
     ax.set_title('(b) Smile as cross-track wavelength shift', fontsize=9)
@@ -156,17 +158,20 @@ def fig_schematic():
 def fig_o2a_line():
 
     fig, ax = plt.subplots(figsize=(4.7, 3.14))
-    lam = np.linspace(755, 770, 400)
+    lam = np.linspace(752, 769.5, 1200)
 
-    sigma = 1.0
-    T = 1 - 0.05 * np.exp(-((lam - 760) ** 2) / (2 * sigma ** 2))
+    # Model parameters of Sec. 3 / Table 1: intrinsic O2-A depth and width.
+    d_line, sigma = 0.6, 1.8
+    T = 1 - d_line * np.exp(-((lam - 760.0) ** 2) / (2 * sigma ** 2))
 
-
-    R = 0.3 * (1 + 0.0034 * (lam - 755))
+    R = 0.3 * (1 + 0.0034 * (lam - 755.0))
     RT = R * T
 
     dlam = lam[1] - lam[0]
     h = np.abs(np.gradient(RT, dlam)) / RT
+    h_cont = float(np.median(h[(lam > 765.0) | (lam < 755.0)]))
+    print('[o2a] h_peak/h_continuum = %.1f (d=%.2f, sigma=%.1f nm)'
+          % (h.max() / max(h_cont, 1e-12), d_line, sigma))
     ax.plot(lam, T, 'b-', lw=2, label=r'transmittance $T(\lambda)$ (O$_2$-A)')
     ax2 = ax.twinx()
     ax2.plot(lam, h, 'r-', lw=1.8, label=r'spectral gradient $h(\lambda)$')
@@ -175,12 +180,19 @@ def fig_o2a_line():
     ax.set_xlabel(r'wavelength $\lambda$ (nm)')
     ax.set_ylabel(r'transmittance', color='b', fontsize=9)
     ax.tick_params(axis='y', labelcolor='b')
+    ax.set_ylim(0.35, 1.02)
+    ax2.set_ylim(0.0, h.max() * 1.08)
     ax.set_title('O$_2$-A line flanks set the rank threshold')
     h1, l1 = ax.get_legend_handles_labels()
     h2, l2 = ax2.get_legend_handles_labels()
     ax.legend(h1 + h2, l1 + l2, fontsize=8.5, loc='lower center',
               bbox_to_anchor=(0.5, 1.02), ncol=2, borderaxespad=0.0)
     save(fig, 'fig_o2a_line_shape')
+
+
+def _sci(v, digits=1):
+    mant, exp = ('%.*e' % (digits, float(v))).split('e')
+    return r'%s\times10^{%d}' % (mant, int(exp))
 
 
 def fig_svd_scree():
@@ -193,13 +205,13 @@ def fig_svd_scree():
     fig, ax = plt.subplots(figsize=(4.9, 3.05))
     idx = np.arange(1, 7)
     ax.semilogy(idx, gain, 'o-', lw=1.8, ms=7, color='#888888',
-                label='gain only ($s_2/s_1=4\\times10^{-4}$)')
+                label='gain only ($s_2/s_1=%s$)' % _sci(gain[1]))
     ax.semilogy(idx, s038, 'D-', lw=1.8, ms=6, color='#ff7f0e',
-                label='smile 0.38 nm p2p ($1.3\\times10^{-2}$)')
+                label='smile 0.38 nm p2p ($%s$)' % _sci(s038[1]))
     ax.semilogy(idx, s3, 's-', lw=1.8, ms=7, color='#d62728',
-                label='smile 3 nm p2p ($9\\times10^{-2}$)')
+                label='smile 3 nm p2p ($%s$)' % _sci(s3[1]))
     ax.semilogy(idx, real, '^-', lw=1.8, ms=7, color='#1f77b4',
-                label='real EnMAP Nevada ($0.51$)')
+                label='real EnMAP Nevada ($%.2f$)' % real[1])
     ax.axhline(0.1, color='red', ls='--', lw=1.2, label='reference level $\\rho=0.1$')
     ax.axhline(0.02, color='darkred', ls='-', lw=1.3, label='decision level $\\tau=0.02$')
     ax.set_xlabel('singular value index $k$')

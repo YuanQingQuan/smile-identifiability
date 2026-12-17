@@ -26,7 +26,8 @@ plt.rcParams.update({
 
 FSR = 23.3779
 CONTRAST = 0.03
-M_COEF = 2 * CONTRAST / (1 - CONTRAST)
+# Airy fringe visibility c = m / (1 + m), hence m = c / (1 - c).
+M_COEF = CONTRAST / (1 - CONTRAST)
 
 
 def airy(wl, phase0=0.0):
@@ -43,7 +44,7 @@ def o2a_spectrum(wl, depth=0.60, sigma=1.8):
 def main():
     wl = np.linspace(735.0, 790.0, 2000)
     smile_nm = 0.38
-    phase_shift = 2 * np.pi * smile_nm / FSR / 2.0
+    phase_shift = 2 * np.pi * smile_nm / FSR
 
     fig, axes = plt.subplots(1, 2, figsize=(6.4, 2.7))
     ax = axes[0]

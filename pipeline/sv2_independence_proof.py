@@ -127,7 +127,7 @@ def prove_sv2_independence():
     print("\n物理模型: L(x,λ)=R(λ)·T(λ)·A(x,λ), SRF 卷积, EnMAP 采样")
     print("  A=1 (无 confound) / A=g(x) (gain) / A=线深跨轨变化 (ramp)\n")
 
-    for srf_fwhm, samp, sensor in [(6.5, 6.5, "EnMAP"), (10.0, 10.0, "Hyperion"), (3.0, 1.25, "PRISMA")]:
+    for srf_fwhm, samp, sensor in [(7.8, 6.4, "EnMAP"), (10.0, 10.0, "Hyperion"), (11.0, 9.0, "PRISMA")]:
         print(f"[{sensor}] SRF FWHM={srf_fwhm}, sampling={samp}")
         obs0, wl, _, _, _ = sensor_observation(srf_fwhm, samp)
         sv2_0, r1_0 = compute_sv2(obs0)
