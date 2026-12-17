@@ -19,6 +19,10 @@ AMPS = [-4.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 4.0]
 NOISE = [1.0, 0.5, 0.25, 0.1, 0.03]
 NREP = 3
 SEED = 3
+# The A = 0 row of the amplitude sweep and the ns = 1.0 row of the noise sweep
+# are independent NREP-draw medians of the same physical zero-smile intercept.
+# Their difference is Monte-Carlo scatter (e.g. Tyrol 7.19 vs 7.55 nm), not a
+# change of the underlying floor; quote them as such in the manuscript.
 
 
 def find_hdr(d):

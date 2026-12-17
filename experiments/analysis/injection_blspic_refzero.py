@@ -17,6 +17,9 @@ SCENES = {"Nevada": "Nevada_USA_L1B",
           "Groningen": "Groningen_Netherlands_L1B",
           "Tyrol": "Tyrol_Austria_L1B"}
 SEED, ITERS = 3, 800
+# The noise sweep below uses ns = 1.0 and 0.1 (a ten-fold reduction, one
+# realization each).  It is intentionally separate from the probe sweep's
+# 33-fold noise test; quote "at most 14%" for Tyrol, not "flat".
 
 
 def find_hdr(d):
